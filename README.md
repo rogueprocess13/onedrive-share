@@ -38,30 +38,43 @@ uv sync
 That installs the package (in editable form) and its `requests` dependency
 into `.venv/`, and exposes the `onedrive-share` console script.
 
-## Setup: get your FedAuth cookie
+## Setup: get your auth cookies
+
+You need `FedAuth`. Some tenants (especially team sites and tenants with
+stricter auth policies) also require `rtFa` — if `FedAuth` alone gives you
+401/403, add `rtFa`.
 
 1. In your browser, open the SharePoint folder you've been invited to and
    make sure it loads.
 2. Open DevTools → Application (Chrome) or Storage (Firefox) → Cookies →
    the SharePoint hostname (e.g. `https://<tenant>-my.sharepoint.com`).
-3. Copy the value of the `FedAuth` cookie (a long base64 blob).
-4. Save it to `cookie.txt` in the project root, on a single line:
+3. Copy the value of the `FedAuth` cookie (a long base64 blob), and the
+   `rtFa` cookie value if present.
 
-   ```
-   77u/PD94bWwgdmVyc2lvbj0iMS4wIi...
-   ```
+You can provide them to the downloader in any of these ways — pick one:
 
-   The leading `FedAuth=` is optional — the script strips it if present.
+**Option A: `FedAuth` only, bare value in `cookie.txt`**
 
-`cookie.txt` is gitignored. Treat the value like a password: it grants the
+```
+77u/PD94bWwgdmVyc2lvbj0iMS4wIi...
+```
+
+**Option B: both cookies as pairs in `cookie.txt`** (single line, semicolon-
+separated, same format your browser shows in the `Cookie:` request header):
+
+```
+FedAuth=77u/PD94bWwg...; rtFa=0i43L2vK9...
+```
+
+**Option C: `FedAuth` in `cookie.txt`, `rtFa` in a separate `rtFa.txt`**
+next to it. Each file holds just the bare value (the `FedAuth=` / `rtFa=`
+prefix is optional and stripped if present). The script auto-loads
+`rtFa.txt` from the same directory as the cookie file.
+
+Both files are gitignored. Treat the values like passwords: they grant the
 same access your browser session has. Cookies typically expire in
-~10–24 hours; if you get a 401/403 mid-run, grab a fresh value and re-run
+~10–24 hours; if you get a 401/403 mid-run, grab fresh values and re-run
 (downloads resume).
-
-> Note: `rtFa` is sometimes also present alongside `FedAuth`. For guest
-> users on `*-my.sharepoint.com` personal sites, `FedAuth` alone is usually
-> enough. If you hit auth errors, the script can be extended to send `rtFa`
-> too.
 
 ## Configure which share to download
 
@@ -129,7 +142,8 @@ Just re-run the same command after refreshing the cookie.
 │   ├── __init__.py
 │   ├── __main__.py                        # `python -m onedrive_share_download`
 │   └── cli.py                             # all logic + argparse entry point
-├── cookie.txt                             # FedAuth value (gitignored)
+├── cookie.txt                             # FedAuth value, or FedAuth=...; rtFa=...; pairs (gitignored)
+├── rtFa.txt                               # optional rtFa value, auto-loaded if present (gitignored)
 └── SHARE/                                 # downloads land here (gitignored)
 ```
 
