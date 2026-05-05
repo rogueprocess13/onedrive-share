@@ -22,14 +22,37 @@ HEADERS = {
 
 def make_session(cookie_file: Path, site: str) -> requests.Session:
     if not cookie_file.exists():
-        sys.exit(f"Missing cookie file: {cookie_file}. Put your FedAuth cookie value in it.")
-    fed = cookie_file.read_text().strip()
-    if fed.lower().startswith("fedauth="):
-        fed = fed.split("=", 1)[1]
+        sys.exit(f"Missing cookie file: {cookie_file}. Put your FedAuth (and optionally rtFa) cookie value in it.")
+    raw = cookie_file.read_text().strip()
+    cookies: dict[str, str] = {}
+    # Accept "Name=Value; Name=Value" pairs, or a bare cookie value (e.g. base64 FedAuth).
+    looks_like_pairs = ";" in raw or raw.lower().startswith(("fedauth=", "rtfa="))
+    if looks_like_pairs:
+        for part in raw.replace("\n", ";").split(";"):
+            part = part.strip()
+            if not part or "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            cookies[k.strip()] = v.strip()
+    else:
+        cookies["FedAuth"] = raw
+
+    if "FedAuth" not in cookies:
+        sys.exit("cookie.txt must contain a FedAuth cookie.")
+
+    # Auto-load rtFa.txt next to the cookie file if present.
+    rtfa_file = cookie_file.parent / "rtFa.txt"
+    if "rtFa" not in cookies and rtfa_file.exists():
+        rtfa_raw = rtfa_file.read_text().strip()
+        if rtfa_raw.lower().startswith("rtfa="):
+            rtfa_raw = rtfa_raw.split("=", 1)[1]
+        cookies["rtFa"] = rtfa_raw.rstrip(";").strip()
+
     domain = urllib.parse.urlparse(site).hostname
     s = requests.Session()
     s.headers.update(HEADERS)
-    s.cookies.set("FedAuth", fed, domain=domain)
+    for name, val in cookies.items():
+        s.cookies.set(name, val, domain=domain)
     return s
 
 
